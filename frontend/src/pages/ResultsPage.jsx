@@ -323,6 +323,7 @@ function ResultsPage() {
           {/* spacer */}
         </div>
         <ResultsDataTable
+          exercises={exercises}
           categories={categories}
           refreshKey={refreshKey}
           onDataChanged={() => setRefreshKey((k) => k + 1)}

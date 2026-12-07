@@ -15,7 +15,12 @@ import {
   FiChevronsRight,
 } from "react-icons/fi";
 
-function ResultsDataTable({ categories, onDataChanged, refreshKey }) {
+function ResultsDataTable({
+  exercises,
+  categories,
+  onDataChanged,
+  refreshKey,
+}) {
   const { user: currentUser, isAdmin } = useAuth();
   const [data, setData] = useState([]);
   const [pagination, setPagination] = useState({
@@ -25,10 +30,32 @@ function ResultsDataTable({ categories, onDataChanged, refreshKey }) {
     totalPages: 0,
   });
   const [loading, setLoading] = useState(false);
+  const [filters, setFilters] = useState({
+    exerciseId: "",
+    categoryId: "",
+  });
 
   // Modali
   const [detailId, setDetailId] = useState(null);
   const [editId, setEditId] = useState(null);
+
+  const filteredCategories = filters.exerciseId
+    ? categories.filter(
+        (category) => String(category.exercise_id) === filters.exerciseId,
+      )
+    : categories;
+
+  useEffect(() => {
+    if (!filters.categoryId) return;
+
+    const categoryStillAvailable = filteredCategories.some(
+      (category) => String(category.id) === filters.categoryId,
+    );
+
+    if (!categoryStillAvailable) {
+      setFilters((prev) => ({ ...prev, categoryId: "" }));
+    }
+  }, [filteredCategories, filters.categoryId]);
 
   const fetchData = useCallback(
     async (page = 1) => {
@@ -37,6 +64,8 @@ function ResultsDataTable({ categories, onDataChanged, refreshKey }) {
         const result = await api.getResultsPaginated({
           page,
           pageSize: pagination.pageSize,
+          exercise_id: filters.exerciseId || undefined,
+          category_id: filters.categoryId || undefined,
         });
         setData(result.data);
         setPagination(result.pagination);
@@ -46,12 +75,12 @@ function ResultsDataTable({ categories, onDataChanged, refreshKey }) {
         setLoading(false);
       }
     },
-    [pagination.pageSize],
+    [filters.categoryId, filters.exerciseId, pagination.pageSize],
   );
 
   useEffect(() => {
     fetchData(1);
-  }, [refreshKey]);
+  }, [refreshKey, fetchData]);
 
   const goToPage = (p) => {
     if (p < 1 || p > pagination.totalPages) return;
@@ -106,6 +135,73 @@ function ResultsDataTable({ categories, onDataChanged, refreshKey }) {
 
   return (
     <div className="dt-container">
+      <div className="dt-toolbar">
+        <div className="dt-filter-group form-group">
+          <label htmlFor="results-filter-exercise">Vežba</label>
+          <select
+            id="results-filter-exercise"
+            value={filters.exerciseId}
+            onChange={(e) =>
+              setFilters((prev) => ({
+                ...prev,
+                exerciseId: e.target.value,
+              }))
+            }
+          >
+            <option value="">Sve vežbe</option>
+            {exercises.map((exercise) => (
+              <option key={exercise.id} value={exercise.id}>
+                {exercise.icon} {exercise.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="dt-filter-group form-group">
+          <label htmlFor="results-filter-category">Kategorija</label>
+          <select
+            id="results-filter-category"
+            value={filters.categoryId}
+            onChange={(e) =>
+              setFilters((prev) => ({
+                ...prev,
+                categoryId: e.target.value,
+              }))
+            }
+          >
+            <option value="">Sve kategorije</option>
+            {filteredCategories.map((category) => {
+              const exercise = exercises.find(
+                (item) => item.id === category.exercise_id,
+              );
+
+              return (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                  {!filters.exerciseId && exercise ? ` - ${exercise.name}` : ""}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+
+        <div className="dt-filter-actions">
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() =>
+              setFilters({
+                exerciseId: "",
+                categoryId: "",
+              })
+            }
+            disabled={!filters.exerciseId && !filters.categoryId}
+          >
+            Reset filtera
+          </button>
+        </div>
+      </div>
+
       {loading ? (
         <Loading />
       ) : data.length === 0 ? (
